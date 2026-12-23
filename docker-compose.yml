@@ -1,0 +1,33 @@
+# Allgemeine, teilbare Compose-Variante für beliebige Server.
+# Eigene Anpassungen (Pfade, Ports, Benutzer) über Umgebungsvariablen oder eine lokale .env (siehe .env.example).
+
+name: md-browser
+
+services:
+  md-browser:
+    build: .
+    image: md-browser:local
+    restart: unless-stopped
+    ports:
+      - "${MDB_HOST_PORT:-8101}:8101"
+    environment:
+      MDB_ROOT: /data/git
+      MDB_CONFIG: /config/config.json
+      MDB_CACHE_DIR: /cache
+      MDB_USERNAME: "${MDB_USERNAME:-admin}"
+      MDB_PASSWORD: "${MDB_PASSWORD:-}"
+      MDB_PASSWORD_FILE: "${MDB_PASSWORD_FILE:-}"
+    volumes:
+      - "${DOCS_DIR:-./docs}:/data/git:ro"
+      - md-browser-config:/config
+      - md-browser-cache:/cache
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8101/healthz', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  md-browser-config:
+  md-browser-cache:
