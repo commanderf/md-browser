@@ -432,7 +432,7 @@ const els = {
   actionsBtn: $('actionsBtn'), actionsPanel: $('actionsPanel'),
   refreshBtn: $('refreshBtn'), updatedInfo: $('updatedInfo'),
   docCount: $('docCount'), tree: $('tree'), main: $('main'),
-  content: $('content'), searchView: $('searchView'), toc: $('toc'),
+  sidebar: $('sidebar'), content: $('content'), searchView: $('searchView'), toc: $('toc'),
   scrim: $('scrim')
 };
 
@@ -804,10 +804,13 @@ async function refreshAll(manual) {
   if (manual) {
     els.refreshBtn.disabled = true;
   }
-  const viewKey = (state.activeSearch || '') + '|' + (state.currentDoc || '') + '|' + (state.currentFile || '');
-  const mainScroll = els.main.scrollTop;
-  const sideScroll = els.sidebar.scrollTop;
+  let viewKey = null;
+  let mainScroll = 0;
+  let sideScroll = 0;
   try {
+    viewKey = (state.activeSearch || '') + '|' + (state.currentDoc || '') + '|' + (state.currentFile || '');
+    mainScroll = els.main.scrollTop;
+    sideScroll = els.sidebar ? els.sidebar.scrollTop : 0;
     const res = await api('/api/refresh', { method: 'POST' });
     await loadDocs();
     if (els.searchInput.value.trim()) {
@@ -825,9 +828,9 @@ async function refreshAll(manual) {
     if (manual) els.updatedInfo.textContent = 'Aktualisierung fehlgeschlagen';
   } finally {
     const newViewKey = (state.activeSearch || '') + '|' + (state.currentDoc || '') + '|' + (state.currentFile || '');
-    if (newViewKey === viewKey) {
+    if (viewKey !== null && newViewKey === viewKey) {
       els.main.scrollTop = mainScroll;
-      els.sidebar.scrollTop = sideScroll;
+      if (els.sidebar) els.sidebar.scrollTop = sideScroll;
     }
     state.refreshing = false;
     if (manual) els.refreshBtn.disabled = false;
