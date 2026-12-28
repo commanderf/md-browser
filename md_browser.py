@@ -175,12 +175,31 @@ body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
 .msg { min-height:1.2em; margin-top:12px; color:var(--danger); font-size:.9rem; }
 """
 
+FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="12" fill="#2563eb"/>
+<path d="M20 10h18l10 10v30a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z" fill="#ffffff"/>
+<path d="M38 10v10h10z" fill="#c7d6ea"/>
+<rect x="23" y="31" width="18" height="4" rx="2" fill="#2563eb"/>
+<rect x="23" y="39" width="14" height="4" rx="2" fill="#2563eb"/>
+<rect x="23" y="47" width="10" height="4" rx="2" fill="#2563eb"/>
+</svg>
+"""
+
+# 32x32-PNG im ICO-Container (gleiches Motiv wie FAVICON_SVG, für /favicon.ico).
+FAVICON_ICO_B64 = (
+    "AAABAAEAICAAAAEAIACKAAAAFgAAAIlQTkcNChoKAAAADUlIRFIAAAAgAAAAIAgGAAAAc3p69AAAAFFJ"
+    "REFUeNpjYBgFBIBq8uv/lOABsZQix9DKcqIcQWvLCTpiZDuAXpbjdMSoA0YdMOqAUQeMOmDUAaMOGHAH"
+    "jLaIBoUDBrxZPig6JoOiazaiAAC4ufSLXEbfXgAAAABJRU5ErkJggg=="
+)
+
 LOGIN_HTML = """<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anmelden – Wissensbrowser</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
 <style>__CSS__</style>
 </head>
 <body>
@@ -363,6 +382,8 @@ APP_HTML = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wissensbrowser</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
 <style>__CSS__</style>
 </head>
 <body>
@@ -659,7 +680,7 @@ async function loadDoc(path, opts) {
     state.activeSearch = '';
     els.searchInput.value = '';
     updateSearchClear();
-    expandAncestors(data.path);
+    if (opts.expand !== false) expandAncestors(data.path);
     state.currentDoc = data.path;
     state.currentFile = null;
     renderTree();
@@ -737,7 +758,7 @@ async function loadFile(path, opts) {
     state.activeSearch = '';
     els.searchInput.value = '';
     updateSearchClear();
-    expandAncestors(data.path);
+    if (opts.expand !== false) expandAncestors(data.path);
     state.currentFile = data.path;
     state.currentDoc = null;
     renderTree();
@@ -783,23 +804,31 @@ async function refreshAll(manual) {
   if (manual) {
     els.refreshBtn.disabled = true;
   }
+  const viewKey = (state.activeSearch || '') + '|' + (state.currentDoc || '') + '|' + (state.currentFile || '');
+  const mainScroll = els.main.scrollTop;
+  const sideScroll = els.sidebar.scrollTop;
   try {
     const res = await api('/api/refresh', { method: 'POST' });
     await loadDocs();
     if (els.searchInput.value.trim()) {
       await runSearch(els.searchInput.value);
     } else if (state.currentDoc) {
-      await loadDoc(state.currentDoc, { push: false });
+      await loadDoc(state.currentDoc, { push: false, expand: false });
     } else if (state.currentFile) {
-      await loadFile(state.currentFile, { push: false });
+      await loadFile(state.currentFile, { push: false, expand: false });
     } else if (state.defaultDoc) {
-      await loadDoc(state.defaultDoc, { push: false });
+      await loadDoc(state.defaultDoc, { push: false, expand: false });
     }
     setUpdatedInfo(res && res.updated_at ? res.updated_at * 1000 : Date.now());
   } catch (err) {
     console.error(err);
     if (manual) els.updatedInfo.textContent = 'Aktualisierung fehlgeschlagen';
   } finally {
+    const newViewKey = (state.activeSearch || '') + '|' + (state.currentDoc || '') + '|' + (state.currentFile || '');
+    if (newViewKey === viewKey) {
+      els.main.scrollTop = mainScroll;
+      els.sidebar.scrollTop = sideScroll;
+    }
     state.refreshing = false;
     if (manual) els.refreshBtn.disabled = false;
   }
@@ -913,7 +942,7 @@ function exitSearch() {
     }).catch(() => {});
     setUrl('/?file=' + encodeURIComponent(current));
   } else if (state.defaultDoc) {
-    loadDoc(state.defaultDoc);
+    loadDoc(state.defaultDoc, { push: false, expand: false });
   } else {
     els.searchView.hidden = true;
     els.content.hidden = false;
@@ -1009,6 +1038,19 @@ function bindEvents() {
     }
   });
 
+  els.toc.addEventListener('click', (ev) => {
+    const a = ev.target && ev.target.closest ? ev.target.closest('a[href^="#"]') : null;
+    if (!a) return;
+    const href = a.getAttribute('href') || '';
+    let id = href.slice(1);
+    try { id = decodeURIComponent(id); } catch (_) { /* egal */ }
+    const target = document.getElementById(id);
+    if (!target) return;
+    ev.preventDefault();
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    try { history.replaceState(history.state, '', '#' + encodeURIComponent(id)); } catch (_) { /* egal */ }
+  });
+
   els.content.addEventListener('click', (ev) => {
     const a = ev.target && ev.target.closest ? ev.target.closest('a') : null;
     if (!a) return;
@@ -1045,15 +1087,18 @@ function bindEvents() {
       updateSearchClear();
       runSearch(q);
     } else if (doc) {
+      if (doc === state.currentDoc && !state.activeSearch && els.searchView.hidden) return;
       els.searchInput.value = '';
       updateSearchClear();
       loadDoc(doc, { push: false });
     } else if (file) {
+      if (file === state.currentFile && !state.activeSearch && els.searchView.hidden) return;
       els.searchInput.value = '';
       updateSearchClear();
       loadFile(file, { push: false });
     } else if (state.defaultDoc) {
-      loadDoc(state.defaultDoc, { push: false });
+      if (state.currentDoc === state.defaultDoc && !state.activeSearch && els.searchView.hidden) return;
+      loadDoc(state.defaultDoc, { push: false, expand: false });
     }
   });
 }
@@ -1080,7 +1125,7 @@ async function init() {
   } else if (file) {
     await loadFile(file, { push: false });
   } else if (state.defaultDoc) {
-    await loadDoc(state.defaultDoc, { replace: true });
+    await loadDoc(state.defaultDoc, { push: false, expand: false });
   } else {
     renderWelcome();
   }
@@ -2004,7 +2049,20 @@ class MDBHandler(BaseHTTPRequestHandler):
             )
             return
         if path == "/favicon.ico":
-            self._send_bytes(HTTPStatus.NO_CONTENT, b"", "image/x-icon", no_store=True)
+            self._send_bytes(
+                HTTPStatus.OK,
+                base64.b64decode(FAVICON_ICO_B64),
+                "image/x-icon",
+                extra_headers={"Cache-Control": "public, max-age=86400"},
+            )
+            return
+        if path == "/favicon.svg":
+            self._send_bytes(
+                HTTPStatus.OK,
+                FAVICON_SVG.encode("utf-8"),
+                "image/svg+xml; charset=utf-8",
+                extra_headers={"Cache-Control": "public, max-age=86400"},
+            )
             return
         if path == "/login":
             if self._current_user():
