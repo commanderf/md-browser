@@ -10,7 +10,7 @@ Die Anwendung ist ein einzelner Python-Dienst mit eingebettetem HTML/CSS/JS-Fron
 
 - **Read-only-Markdown-Viewer** mit Tabellen, Fußnoten, Codeblöcken, Inhaltsverzeichnis sowie hellem und dunklem Design.
 - **Volltextsuche** über SQLite FTS5 in Titeln, Überschriften und Text, mit Kontext-Snippets und Umlaut-/Diakritik-Toleranz.
-- **Ordnerbaum** nach obersten Ordnern gruppiert; das aktive Dokument wird hervorgehoben und aufgeklappt.
+- **Ordnerbaum** nach obersten Ordnern gruppiert; das aktive Dokument wird hervorgehoben und aufgeklappt. Die Einträge sind echte Links (`/?doc=…` bzw. `/?file=…`): Ein normaler Klick bleibt im selben Tab, Mittelklick, Strg/Cmd/Shift-Klick oder das Kontextmenü öffnen Dokumente und Dateien in einem neuen Tab.
 - **Metadateien standardmäßig ausgeblendet:** `AGENTS.md`, `TODO.md`, `ISSUES.md`, `HANDOFF.md`, `LICENSE.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`. Ein Schalter in der Oberfläche blendet sie in Baum und Suche ein; die Liste lässt sich in der Konfiguration überschreiben.
 - **Weitere Dateien:** Relative Links in Markdown auf Text-/Konfigurationsdateien (`Dockerfile`, `docker-compose.yml`, YAML, JSON, Skripte, `.env.example`, …) öffnen einen schreibgeschützten Code-Viewer mit Kopieren-Schaltfläche. Ein Schalter kann Konfig-/Infrastrukturdateien zusätzlich im Baum anzeigen.
 - **Assets:** Relative Bilder und PDFs werden über eine Whitelist ausgeliefert; externe Bilder werden per Content-Security-Policy blockiert.

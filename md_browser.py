@@ -288,7 +288,7 @@ button { font: inherit; color: inherit; }
 .sidebar-head { display:flex; justify-content:space-between; align-items:center; padding:4px 8px 10px; color:var(--muted); font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; }
 .tree { display:flex; flex-direction:column; gap:1px; }
 .tnode { display:block; }
-.trow { display:flex; align-items:center; gap:5px; width:100%; text-align:left; border:0; background:transparent; padding:5px 8px; border-radius:6px; cursor:pointer; font-size:.88rem; line-height:1.25; color:var(--text); }
+.trow { display:flex; align-items:center; gap:5px; width:100%; text-align:left; border:0; background:transparent; padding:5px 8px; border-radius:6px; cursor:pointer; font-size:.88rem; line-height:1.25; color:var(--text); text-decoration:none; }
 .trow:hover { background:var(--panel-2); }
 .trow.active { background:var(--accent-soft); color:var(--accent); font-weight:600; }
 .tname { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -548,32 +548,34 @@ function renderNode(node, depth) {
   }
   const isDoc = node.leafKind === 'doc';
   const activePath = isDoc ? state.currentDoc : state.currentFile;
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'trow tfile' + (isDoc ? '' : ' tcode') + (activePath === node.path ? ' active' : '');
-  btn.style.paddingLeft = (8 + depth * 14 + 14) + 'px';
-  btn.dataset.path = node.path;
-  btn.dataset.kind = node.leafKind;
-  btn.title = node.path;
+  const link = document.createElement('a');
+  link.className = 'trow tfile' + (isDoc ? '' : ' tcode') + (activePath === node.path ? ' active' : '');
+  link.href = (isDoc ? '/?doc=' : '/?file=') + encodeURIComponent(node.path);
+  link.style.paddingLeft = (8 + depth * 14 + 14) + 'px';
+  link.dataset.path = node.path;
+  link.dataset.kind = node.leafKind;
+  link.title = node.path;
   const icon = document.createElement('span');
   icon.className = 'ficon';
   icon.textContent = isDoc ? '▤' : '≡';
   const label = document.createElement('span');
   label.className = 'tname';
   label.textContent = isDoc ? node.name.replace(/\\.md$/i, '') : node.name;
-  btn.append(icon, label);
+  link.append(icon, label);
   if (isDoc && node.item.is_meta) {
     const badge = document.createElement('span');
     badge.className = 'badge';
     badge.textContent = 'Meta';
-    btn.appendChild(badge);
+    link.appendChild(badge);
   }
-  btn.addEventListener('click', () => {
+  link.addEventListener('click', (ev) => {
+    if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault();
     closeSidebarMobile();
     if (isDoc) loadDoc(node.path);
     else loadFile(node.path);
   });
-  return btn;
+  return link;
 }
 
 function renderTree() {
