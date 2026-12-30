@@ -10,7 +10,7 @@ The application is a single Python service with an embedded HTML/CSS/JS frontend
 
 - **Read-only Markdown viewer** with tables, footnotes, code blocks, a table of contents and dark/light themes.
 - **Full-text search** powered by SQLite FTS5 across titles, headings and body text, with contextual snippets and umlaut/diacritic tolerance.
-- **Folder tree** grouped by top-level folders; the active document is highlighted and expanded. Tree entries are real links (`/?doc=…` / `/?file=…`): a normal click stays in the same tab, while middle-click, Ctrl/Cmd/Shift-click or the context menu open documents and files in a new tab.
+- **Folder tree** grouped by top-level folders; the active document is highlighted and expanded. Tree entries are real links (`/?doc=…` / `/?file=…`): a normal click stays in the same tab, while middle-click, Ctrl/Cmd/Shift-click or the context menu open documents and files in a new tab. Both the document tree on the left and the table of contents on the right can be collapsed with a button in their header and restored from a slim edge tab, freeing more reading space on narrow screens; the state is remembered in the browser.
 - **Meta files hidden by default:** `AGENTS.md`, `TODO.md`, `ISSUES.md`, `HANDOFF.md`, `LICENSE.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`. A UI toggle shows them in the tree and search; the list can be overridden in the configuration.
 - **Other files:** relative links in Markdown to text/config files (`Dockerfile`, `docker-compose.yml`, YAML, JSON, scripts, `.env.example`, …) open in a read-only code viewer with a copy button. A UI toggle can additionally show configuration/infrastructure files in the tree.
 - **Assets:** relative images and PDFs are served through a whitelist; external images are blocked by the Content Security Policy.
@@ -87,7 +87,7 @@ Inside the container:
 - `/config/config.json` – login/config file in the named volume `md-browser_md-browser-config`
 - `/cache/index.sqlite` – SQLite search index in the named volume `md-browser_md-browser-cache`
 
-Optional keys in `config.json`: `default_doc` (relative path of the start document, e.g. `INDEX.md`), `hidden_names` (list of filenames hidden as meta files) and `secure_cookie` (`true` if TLS is terminated by a proxy that does not send `X-Forwarded-Proto`).
+Optional keys in `config.json`: `default_doc` (relative path of the start document, e.g. `INDEX.md`), `hidden_names` (list of filenames hidden as meta files), `root_label` (folder name shown in the login page and welcome text; defaults to the name of the served root folder) and `secure_cookie` (`true` if TLS is terminated by a proxy that does not send `X-Forwarded-Proto`).
 
 ## Running without Docker
 

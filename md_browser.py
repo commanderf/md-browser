@@ -205,7 +205,7 @@ LOGIN_HTML = """<!doctype html>
 <body>
 <form id="loginForm" class="login-card" autocomplete="on">
   <h1>Wissensbrowser</h1>
-  <p>Passwortgeschützter Zugriff auf die Dokumente unter ~/git.</p>
+  <p>Passwortgeschützter Zugriff auf die Dokumente unter „__ROOT_LABEL__“.</p>
   <label>Benutzername<input id="username" name="username" autocomplete="username" required autofocus></label>
   <label>Passwort<input id="password" name="password" type="password" autocomplete="current-password" required></label>
   <button id="loginBtn" type="submit">Anmelden</button>
@@ -286,6 +286,13 @@ button { font: inherit; color: inherit; }
 .layout { display:flex; height:calc(100% - 56px); }
 .sidebar { width:310px; flex:0 0 310px; background:var(--panel); border-right:1px solid var(--border); overflow-y:auto; padding:10px 8px 24px; }
 .sidebar-head { display:flex; justify-content:space-between; align-items:center; padding:4px 8px 10px; color:var(--muted); font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; }
+.sidebar-head-actions { display:flex; align-items:center; gap:4px; }
+.pane-toggle { border:0; background:transparent; color:var(--muted); cursor:pointer; border-radius:5px; padding:2px 5px; font-size:.95rem; line-height:1; }
+.pane-toggle:hover { background:var(--panel-2); color:var(--text); }
+.pane-reopen { display:none; flex:0 0 28px; width:28px; border:0; padding:12px 0; background:var(--panel); color:var(--muted); cursor:pointer; align-items:center; justify-content:center; font-size:.78rem; letter-spacing:.04em; writing-mode:vertical-rl; text-orientation:mixed; }
+.pane-reopen:hover { background:var(--panel-2); color:var(--text); }
+.sidebar-reopen { border-right:1px solid var(--border); }
+.toc-reopen { border-left:1px solid var(--border); }
 .tree { display:flex; flex-direction:column; gap:1px; }
 .tnode { display:block; }
 .trow { display:flex; align-items:center; gap:5px; width:100%; text-align:left; border:0; background:transparent; padding:5px 8px; border-radius:6px; cursor:pointer; font-size:.88rem; line-height:1.25; color:var(--text); text-decoration:none; }
@@ -340,15 +347,24 @@ button { font: inherit; color: inherit; }
 .result-snippet { color:var(--muted); font-size:.86rem; margin-top:7px; line-height:1.5; }
 .result-snippet mark { background:var(--mark); color:var(--text); padding:0 2px; border-radius:3px; }
 .empty { color:var(--muted); padding:30px 0; }
-.toc-pane { width:240px; flex:0 0 240px; overflow-y:auto; padding:28px 18px 60px 4px; font-size:.84rem; }
-.toc-pane:empty { display:none; }
-.toc-title { color:var(--muted); font-size:.76rem; text-transform:uppercase; letter-spacing:.04em; margin-bottom:8px; }
+.toc-pane { width:240px; flex:0 0 240px; overflow-y:auto; padding:22px 18px 60px 4px; font-size:.84rem; }
+.toc-pane[hidden] { display:none; }
+.toc-head { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; }
+.toc-title { color:var(--muted); font-size:.76rem; text-transform:uppercase; letter-spacing:.04em; }
 .toc-pane ul { list-style:none; padding-left:0; margin:0; }
 .toc-pane ul ul { padding-left:12px; border-left:1px solid var(--border); margin:2px 0 2px 2px; }
 .toc-pane li { margin:4px 0; }
 .toc-pane a { color:var(--muted); text-decoration:none; }
 .toc-pane a:hover { color:var(--accent); }
 .scrim { display:none; }
+@media (min-width: 901px) {
+  body.sidebar-collapsed .sidebar { display:none; }
+  body.sidebar-collapsed .sidebar-reopen { display:flex; }
+}
+@media (min-width: 1061px) {
+  body.toc-collapsed .toc-pane { display:none; }
+  body.toc-available.toc-collapsed .toc-reopen { display:flex; }
+}
 @media (max-width: 1100px) {
   .actions-btn { display:inline-block; }
   .actions-panel { display:none; position:absolute; top:56px; right:8px; z-index:60; flex-direction:column; align-items:stretch; gap:8px; min-width:235px; max-width:calc(100vw - 16px); padding:12px; background:var(--panel); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); }
@@ -360,6 +376,7 @@ button { font: inherit; color: inherit; }
 @media (max-width: 1060px) { .toc-pane { display:none; } }
 @media (max-width: 900px) {
   .menu-btn { display:inline-block; }
+  .sidebar-head .pane-toggle { display:none; }
   .sidebar { position:fixed; top:56px; bottom:0; left:0; z-index:30; transform:translateX(-102%); transition:transform .18s ease; box-shadow:var(--shadow); }
   body.sidebar-open .sidebar { transform:translateX(0); }
   .scrim { display:block; position:fixed; inset:56px 0 0 0; background:rgba(0,0,0,.35); z-index:25; opacity:0; pointer-events:none; transition:opacity .18s ease; }
@@ -410,15 +427,20 @@ APP_HTML = """<!doctype html>
 </header>
 <div class="layout">
   <aside id="sidebar" class="sidebar" aria-label="Dokumentbaum">
-    <div class="sidebar-head"><span>Dokumente</span><span id="docCount"></span></div>
+    <div class="sidebar-head"><span>Dokumente</span><span class="sidebar-head-actions"><span id="docCount"></span><button id="sidebarCollapse" class="pane-toggle" type="button" title="Dokumentbaum einklappen" aria-label="Dokumentbaum einklappen" aria-controls="sidebar" aria-expanded="true">«</button></span></div>
     <nav id="tree" class="tree"></nav>
   </aside>
+  <button id="sidebarReopen" class="pane-reopen sidebar-reopen" type="button" title="Dokumentbaum einblenden" aria-label="Dokumentbaum einblenden" aria-controls="sidebar" aria-expanded="false" hidden>Dokumente</button>
   <div id="scrim" class="scrim"></div>
   <main id="main" class="main">
     <article id="content" class="content"></article>
     <section id="searchView" class="search-view" hidden aria-live="polite"></section>
   </main>
-  <aside id="toc" class="toc-pane" aria-label="Inhaltsverzeichnis"></aside>
+  <aside id="tocPane" class="toc-pane" aria-label="Inhaltsverzeichnis" hidden>
+    <div class="toc-head"><span class="toc-title">Inhalt</span><button id="tocCollapse" class="pane-toggle" type="button" title="Inhaltsverzeichnis einklappen" aria-label="Inhaltsverzeichnis einklappen" aria-controls="tocPane" aria-expanded="true">»</button></div>
+    <nav id="toc" class="toc-list"></nav>
+  </aside>
+  <button id="tocReopen" class="pane-reopen toc-reopen" type="button" title="Inhaltsverzeichnis einblenden" aria-label="Inhaltsverzeichnis einblenden" aria-controls="tocPane" aria-expanded="false" hidden>Inhalt</button>
 </div>
 <script>
 (() => {
@@ -433,6 +455,8 @@ const els = {
   refreshBtn: $('refreshBtn'), updatedInfo: $('updatedInfo'),
   docCount: $('docCount'), tree: $('tree'), main: $('main'),
   sidebar: $('sidebar'), content: $('content'), searchView: $('searchView'), toc: $('toc'),
+  tocPane: $('tocPane'), sidebarCollapse: $('sidebarCollapse'), sidebarReopen: $('sidebarReopen'),
+  tocCollapse: $('tocCollapse'), tocReopen: $('tocReopen'),
   scrim: $('scrim')
 };
 
@@ -451,6 +475,9 @@ const state = {
   showFiles: localStorage.getItem('mdb_files') === '1',
   theme: localStorage.getItem('mdb_theme') || ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'),
   defaultDoc: null,
+  rootLabel: '',
+  sidebarCollapsed: localStorage.getItem('mdb_sidebar_collapsed') === '1',
+  tocCollapsed: localStorage.getItem('mdb_toc_collapsed') === '1',
   lastUpdated: Date.now(),
   refreshing: false
 };
@@ -462,6 +489,31 @@ function applyTheme(theme) {
   els.themeBtn.title = theme === 'dark' ? 'Helles Design' : 'Dunkles Design';
 }
 applyTheme(state.theme);
+
+function applyPaneState() {
+  document.body.classList.toggle('sidebar-collapsed', state.sidebarCollapsed);
+  document.body.classList.toggle('toc-collapsed', state.tocCollapsed);
+  if (els.sidebarCollapse) els.sidebarCollapse.setAttribute('aria-expanded', state.sidebarCollapsed ? 'false' : 'true');
+  if (els.sidebarReopen) {
+    els.sidebarReopen.hidden = !state.sidebarCollapsed;
+    els.sidebarReopen.setAttribute('aria-expanded', state.sidebarCollapsed ? 'false' : 'true');
+  }
+  if (els.tocCollapse) els.tocCollapse.setAttribute('aria-expanded', state.tocCollapsed ? 'false' : 'true');
+  if (els.tocReopen) {
+    const showTocReopen = state.tocCollapsed && document.body.classList.contains('toc-available');
+    els.tocReopen.hidden = !showTocReopen;
+    els.tocReopen.setAttribute('aria-expanded', showTocReopen ? 'false' : 'true');
+  }
+}
+
+function setToc(html) {
+  els.toc.innerHTML = html || '';
+  const hasContent = !!(html && html.trim());
+  els.tocPane.hidden = !hasContent;
+  document.body.classList.toggle('toc-available', hasContent);
+  applyPaneState();
+}
+applyPaneState();
 
 async function api(url, opts) {
   const options = Object.assign({ credentials: 'same-origin' }, opts || {});
@@ -622,6 +674,9 @@ async function loadFiles() {
 async function loadDocs() {
   const data = await api('/api/docs?meta=' + (state.meta ? '1' : '0'));
   state.docs = data.docs || [];
+  if (typeof data.root_label === 'string' && data.root_label) {
+    state.rootLabel = data.root_label;
+  }
   if (typeof data.default_doc === 'string' && data.default_doc) {
     state.defaultDoc = data.default_doc;
   } else if (state.docs.some((d) => d.path === 'INDEX.md')) {
@@ -669,7 +724,7 @@ function renderDoc(data) {
   els.content.appendChild(body);
   els.content.hidden = false;
   els.searchView.hidden = true;
-  els.toc.innerHTML = data.toc ? '<div class="toc-title">Inhalt</div>' + data.toc : '';
+  setToc(data.toc || '');
   els.main.scrollTop = 0;
 }
 
@@ -695,7 +750,7 @@ async function loadDoc(path, opts) {
     els.content.classList.remove('file-mode');
     els.content.hidden = false;
     els.searchView.hidden = true;
-    els.toc.innerHTML = '';
+    setToc('');
     els.content.textContent = 'Fehler: ' + err.message;
   }
 }
@@ -747,7 +802,7 @@ function renderFile(data) {
   els.content.append(pathLine, head, pre);
   els.content.hidden = false;
   els.searchView.hidden = true;
-  els.toc.innerHTML = '';
+  setToc('');
   els.main.scrollTop = 0;
 }
 
@@ -773,7 +828,7 @@ async function loadFile(path, opts) {
     els.content.classList.remove('file-mode');
     els.content.hidden = false;
     els.searchView.hidden = true;
-    els.toc.innerHTML = '';
+    setToc('');
     els.content.textContent = 'Fehler: ' + err.message;
   }
 }
@@ -844,14 +899,14 @@ function renderWelcome() {
   state.currentFile = null;
   state.hasView = false;
   els.content.classList.remove('file-mode');
-  els.toc.innerHTML = '';
+  setToc('');
   els.searchView.hidden = true;
   els.content.hidden = false;
   els.content.textContent = '';
   const h = document.createElement('h1');
   h.textContent = 'Wissensbrowser';
   const p = document.createElement('p');
-  p.textContent = 'Durchsuche die Markdown-Dokumente unter ~/git über das Suchfeld oben oder wähle links ein Dokument oder eine Datei aus.';
+  p.textContent = 'Durchsuche die Markdown-Dokumente unter „' + (state.rootLabel || 'diesem Ordner') + '“ über das Suchfeld oben oder wähle links ein Dokument oder eine Datei aus.';
   els.content.append(h, p);
   renderTree();
   updateActiveTree();
@@ -910,7 +965,7 @@ async function runSearch(query) {
   const seq = ++state.searchSeq;
   els.searchView.hidden = false;
   els.content.hidden = true;
-  els.toc.innerHTML = '';
+  setToc('');
   els.searchView.textContent = 'Suche …';
   document.title = 'Suche: ' + q + ' – Wissensbrowser';
   setUrl('/?q=' + encodeURIComponent(q));
@@ -961,6 +1016,26 @@ function closeSidebarMobile() {
 }
 
 function bindEvents() {
+  els.sidebarCollapse.addEventListener('click', () => {
+    state.sidebarCollapsed = true;
+    localStorage.setItem('mdb_sidebar_collapsed', '1');
+    applyPaneState();
+  });
+  els.sidebarReopen.addEventListener('click', () => {
+    state.sidebarCollapsed = false;
+    localStorage.setItem('mdb_sidebar_collapsed', '0');
+    applyPaneState();
+  });
+  els.tocCollapse.addEventListener('click', () => {
+    state.tocCollapsed = true;
+    localStorage.setItem('mdb_toc_collapsed', '1');
+    applyPaneState();
+  });
+  els.tocReopen.addEventListener('click', () => {
+    state.tocCollapsed = false;
+    localStorage.setItem('mdb_toc_collapsed', '0');
+    applyPaneState();
+  });
   els.metaToggle.checked = state.meta;
   els.metaToggle.addEventListener('change', async () => {
     state.meta = els.metaToggle.checked;
@@ -1260,6 +1335,7 @@ def cmd_passwd(args: argparse.Namespace) -> int:
     data.setdefault("secret", secrets.token_urlsafe(48))
     write_config(config_path, data)
     print(f"Konfiguration gespeichert: {config_path} (Benutzer: {username})")
+    print("Hinweis: Einen laufenden Dienst neu starten, damit die Änderung wirkt.")
     return 0
 
 
@@ -1720,6 +1796,11 @@ class RateLimiter:
 class App:
     def __init__(self, root: Path, config: dict, cache_dir: Path):
         self.root = root.resolve()
+        root_label = config.get("root_label")
+        self.root_label = (
+            root_label if isinstance(root_label, str) and root_label.strip()
+            else (self.root.name or str(self.root))
+        )
         self.config = config
         self.username = config["username"]
         self.password_hash = config["password_hash"]
@@ -2073,7 +2154,10 @@ class MDBHandler(BaseHTTPRequestHandler):
             if self._current_user():
                 self._redirect("/")
             else:
-                self._send_html(HTTPStatus.OK, LOGIN_HTML.replace("__CSS__", LOGIN_CSS))
+                login_page = LOGIN_HTML.replace("__CSS__", LOGIN_CSS).replace(
+                    "__ROOT_LABEL__", html.escape(self.app.root_label)
+                )
+                self._send_html(HTTPStatus.OK, login_page)
             return
         if path == "/":
             if not self._current_user():
@@ -2097,6 +2181,7 @@ class MDBHandler(BaseHTTPRequestHandler):
                 {
                     "docs": docs,
                     "default_doc": default_doc if isinstance(default_doc, str) else None,
+                    "root_label": self.app.root_label,
                 },
             )
             return
