@@ -334,7 +334,8 @@ button { font: inherit; color: inherit; }
 .content table { border-collapse:collapse; display:block; overflow-x:auto; max-width:100%; margin:1em 0; font-size:.9rem; }
 .content th, .content td { border:1px solid var(--border); padding:7px 10px; vertical-align:top; }
 .content th { background:var(--panel-2); text-align:left; }
-.content img { max-width:100%; height:auto; border-radius:6px; }
+.content img { max-width:100%; height:auto; border-radius:6px; cursor:zoom-in; }
+.content a img { cursor:pointer; }
 .content hr { border:0; border-top:1px solid var(--border); margin:1.8em 0; }
 .content .toc { display:none; }
 .search-view { max-width:920px; margin:0 auto; padding:24px 34px 80px; }
@@ -357,6 +358,13 @@ button { font: inherit; color: inherit; }
 .toc-pane a { color:var(--muted); text-decoration:none; }
 .toc-pane a:hover { color:var(--accent); }
 .scrim { display:none; }
+.lightbox { position:fixed; inset:0; z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:16px; background:rgba(10,12,16,.92); cursor:zoom-out; }
+.lightbox[hidden] { display:none; }
+.lightbox-img { max-width:calc(100vw - 32px); max-height:calc(100vh - 84px); width:auto; height:auto; object-fit:contain; border-radius:6px; background:var(--panel); box-shadow:0 12px 48px rgba(0,0,0,.55); }
+.lightbox-caption { color:#e6e9ef; font-size:.88rem; line-height:1.4; max-width:min(90vw, 900px); text-align:center; overflow-wrap:anywhere; }
+.lightbox-caption[hidden] { display:none; }
+.lightbox-close { position:fixed; top:10px; right:10px; width:44px; height:44px; border:1px solid rgba(255,255,255,.4); border-radius:999px; background:rgba(20,24,31,.8); color:#fff; font-size:1.5rem; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.lightbox-close:hover { background:rgba(44,52,64,.95); }
 @media (min-width: 901px) {
   body.sidebar-collapsed .sidebar { display:none; }
   body.sidebar-collapsed .sidebar-reopen { display:flex; }
@@ -442,6 +450,11 @@ APP_HTML = """<!doctype html>
   </aside>
   <button id="tocReopen" class="pane-reopen toc-reopen" type="button" title="Inhaltsverzeichnis einblenden" aria-label="Inhaltsverzeichnis einblenden" aria-controls="tocPane" aria-expanded="false" hidden>Inhalt</button>
 </div>
+<div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Bildansicht">
+  <button id="lightboxClose" class="lightbox-close" type="button" title="Schließen (Esc)" aria-label="Bildansicht schließen">×</button>
+  <img id="lightboxImg" class="lightbox-img" alt="">
+  <div id="lightboxCaption" class="lightbox-caption" hidden></div>
+</div>
 <script>
 (() => {
 'use strict';
@@ -457,7 +470,8 @@ const els = {
   sidebar: $('sidebar'), content: $('content'), searchView: $('searchView'), toc: $('toc'),
   tocPane: $('tocPane'), sidebarCollapse: $('sidebarCollapse'), sidebarReopen: $('sidebarReopen'),
   tocCollapse: $('tocCollapse'), tocReopen: $('tocReopen'),
-  scrim: $('scrim')
+  scrim: $('scrim'), lightbox: $('lightbox'), lightboxImg: $('lightboxImg'),
+  lightboxCaption: $('lightboxCaption'), lightboxClose: $('lightboxClose')
 };
 
 const state = {
@@ -708,7 +722,29 @@ function setFileUrl(path, replace) {
   } catch (_) { /* egal */ }
 }
 
+function openLightbox(img) {
+  const src = img.currentSrc || img.src;
+  if (!src) return;
+  els.lightboxImg.src = src;
+  els.lightboxImg.alt = img.alt || '';
+  const caption = (img.alt || '').trim();
+  els.lightboxCaption.textContent = caption;
+  els.lightboxCaption.hidden = !caption;
+  els.lightbox.hidden = false;
+  els.lightboxClose.focus();
+}
+
+function closeLightbox() {
+  if (!els.lightbox || els.lightbox.hidden) return;
+  els.lightbox.hidden = true;
+  els.lightboxImg.removeAttribute('src');
+  els.lightboxImg.alt = '';
+  els.lightboxCaption.textContent = '';
+  els.lightboxCaption.hidden = true;
+}
+
 function renderDoc(data) {
+  closeLightbox();
   state.currentDoc = data.path;
   state.currentFile = null;
   state.hasView = true;
@@ -762,6 +798,7 @@ function formatBytes(n) {
 }
 
 function renderFile(data) {
+  closeLightbox();
   state.currentFile = data.path;
   state.currentDoc = null;
   state.hasView = true;
@@ -959,6 +996,7 @@ function renderSearchResults(data) {
 }
 
 async function runSearch(query) {
+  closeLightbox();
   const q = query.trim();
   if (!q) { exitSearch(); return; }
   state.activeSearch = q;
@@ -1106,7 +1144,10 @@ function bindEvents() {
   });
 
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') closeActions();
+    if (ev.key === 'Escape') {
+      closeActions();
+      closeLightbox();
+    }
     if (ev.key === '/' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
       const el = document.activeElement;
       const tag = el ? el.tagName : '';
@@ -1132,7 +1173,14 @@ function bindEvents() {
   });
 
   els.content.addEventListener('click', (ev) => {
-    const a = ev.target && ev.target.closest ? ev.target.closest('a') : null;
+    const target = ev.target;
+    const img = target && target.closest ? target.closest('img') : null;
+    if (img && els.content.contains(img) && !img.closest('a')) {
+      ev.preventDefault();
+      openLightbox(img);
+      return;
+    }
+    const a = target && target.closest ? target.closest('a') : null;
     if (!a) return;
     const href = a.getAttribute('href') || '';
     if (href.startsWith('/?doc=') || href.startsWith('/?file=')) {
@@ -1156,6 +1204,8 @@ function bindEvents() {
     document.body.classList.toggle('sidebar-open');
   });
   els.scrim.addEventListener('click', closeSidebarMobile);
+  els.lightbox.addEventListener('click', closeLightbox);
+  els.lightboxClose.addEventListener('click', closeLightbox);
 
   window.addEventListener('popstate', () => {
     const params = new URLSearchParams(window.location.search);
